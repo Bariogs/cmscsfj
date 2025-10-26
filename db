@@ -1,0 +1,142 @@
+-- database.sql - Canteen Management System Database Setup
+
+-- Create database
+CREATE DATABASE IF NOT EXISTS canteen_db;
+USE canteen_db;
+
+-- Users table
+CREATE TABLE IF NOT EXISTS users (
+    id INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(100) NOT NULL UNIQUE,
+    name VARCHAR(100) NOT NULL,
+    contact VARCHAR(20) NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    profile_image VARCHAR(255) DEFAULT 'default-profile.png',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Menu items table
+CREATE TABLE IF NOT EXISTS menu_items (
+    id INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    description TEXT,
+    price DECIMAL(10, 2) NOT NULL,
+    category VARCHAR(50) NOT NULL,
+    image VARCHAR(255) DEFAULT 'default-food.png',
+    available TINYINT(1) DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_category (category),
+    INDEX idx_available (available)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Orders table
+CREATE TABLE IF NOT EXISTS orders (
+    id INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id INT(11) NOT NULL,
+    total_amount DECIMAL(10, 2) NOT NULL,
+    status ENUM('pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled') DEFAULT 'pending',
+    payment_method VARCHAR(50),
+    order_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    completed_at TIMESTAMP NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_user_id (user_id),
+    INDEX idx_status (status),
+    INDEX idx_order_date (order_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Order items table
+CREATE TABLE IF NOT EXISTS order_items (
+    id INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    order_id INT(11) NOT NULL,
+    menu_item_id INT(11) NOT NULL,
+    quantity INT(11) NOT NULL,
+    price DECIMAL(10, 2) NOT NULL,
+    subtotal DECIMAL(10, 2) NOT NULL,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    FOREIGN KEY (menu_item_id) REFERENCES menu_items(id) ON DELETE CASCADE,
+    INDEX idx_order_id (order_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Inventory table
+CREATE TABLE IF NOT EXISTS inventory (
+    id INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    item_name VARCHAR(100) NOT NULL,
+    quantity INT(11) NOT NULL DEFAULT 0,
+    unit VARCHAR(20) NOT NULL,
+    min_quantity INT(11) DEFAULT 10,
+    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_quantity (quantity)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Transactions table (for financial records)
+CREATE TABLE IF NOT EXISTS transactions (
+    id INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    order_id INT(11) NOT NULL,
+    user_id INT(11) NOT NULL,
+    amount DECIMAL(10, 2) NOT NULL,
+    payment_method VARCHAR(50),
+    transaction_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_transaction_date (transaction_date),
+    INDEX idx_user_id (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Insert sample menu items
+INSERT INTO menu_items (name, description, price, category, available) VALUES
+('Adobo Rice Meal', 'Filipino classic chicken adobo with rice', 85.00, 'Main Course', 1),
+('Sinigang na Baboy', 'Pork sinigang with vegetables and rice', 95.00, 'Main Course', 1),
+('Lechon Kawali', 'Crispy pork belly with rice', 110.00, 'Main Course', 1),
+('Pancit Canton', 'Stir-fried noodles with vegetables', 70.00, 'Noodles', 1),
+('Lumpiang Shanghai', '5 pieces of spring rolls', 60.00, 'Appetizer', 1),
+('Halo-Halo', 'Filipino mixed dessert', 75.00, 'Dessert', 1),
+('Gulaman', 'Sweet gelatin drink', 25.00, 'Beverage', 1),
+('Buko Juice', 'Fresh coconut juice', 35.00, 'Beverage', 1),
+('Arroz Caldo', 'Filipino rice porridge', 55.00, 'Breakfast', 1),
+('Tapsilog', 'Beef tapa with fried rice and egg', 100.00, 'Breakfast', 1);
+
+-- Insert sample inventory items
+INSERT INTO inventory (item_name, quantity, unit, min_quantity) VALUES
+('Rice (kg)', 50, 'kg', 10),
+('Chicken (kg)', 20, 'kg', 5),
+('Pork (kg)', 15, 'kg', 5),
+('Vegetables Mix (kg)', 25, 'kg', 5),
+('Cooking Oil (L)', 10, 'L', 3),
+('Soy Sauce (L)', 5, 'L', 2),
+('Vinegar (L)', 5, 'L', 2),
+('Noodles (pack)', 30, 'pack', 10),
+('Eggs (tray)', 10, 'tray', 3),
+('Water (gallon)', 20, 'gallon', 5);
+
+-- Create a view for order summary
+CREATE OR REPLACE VIEW order_summary AS
+SELECT 
+    o.id AS order_id,
+    u.name AS customer_name,
+    u.email,
+    o.total_amount,
+    o.status,
+    o.payment_method,
+    o.order_date,
+    COUNT(oi.id) AS total_items
+FROM orders o
+JOIN users u ON o.user_id = u.id
+LEFT JOIN order_items oi ON o.id = oi.order_id
+GROUP BY o.id;
+
+
+CREATE TABLE IF NOT EXISTS receipts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  order_id INT NOT NULL,
+  user_id INT NOT NULL,
+  receipt_no VARCHAR(50) NOT NULL,
+  amount DECIMAL(10,2) NOT NULL,
+  payment_method VARCHAR(50) NOT NULL,
+  payment_date DATETIME NOT NULL
+);
+
+ALTER TABLE orders DROP COLUMN IF EXISTS receipt_no;
+ALTER TABLE receipts DROP COLUMN IF EXISTS receipt_no;
